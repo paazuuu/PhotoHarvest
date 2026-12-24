@@ -62,7 +62,13 @@ snapharvest check
    ```
 
 4. `03_Trash_Candidates/_review.html` をブラウザで開き、不要と確認できたものだけ手で削除する。iPhone 側は撮影日時を手がかりに探して削除する
-5. `04_Needs_Review/` を見て、手で好きな場所へ移す
+5. `04_Needs_Review/` を見て、研究ノートにしたい画像は次のように指定する。それ以外は手で好きな場所へ移す
+
+   ```bash
+   snapharvest to-research IMG_1234.HEIC IMG_1235.PNG --field AI_ML
+   ```
+
+   `--field` を省くと VLM が選んだ分野を使う（研究以外と判定された画像では省略できない）
 
 途中で止めても、次の `run` が続きから再開します。判定に失敗した画像はインボックスに残り、次回また試します。
 
@@ -71,6 +77,7 @@ snapharvest check
 | `init` | 設定ファイルとフォルダを作る |
 | `check` | フォルダと推論エンジンの状態を確かめる |
 | `run [--dry-run] [--limit N]` | インボックスを仕分ける |
+| `to-research 画像... [--field 分野]` | 要確認の画像を研究に移してノートを作る |
 | `review` | 削除候補の確認ページを作り直す |
 
 ### フォルダ

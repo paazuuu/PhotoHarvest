@@ -19,10 +19,14 @@ def main(argv: list[str] | None = None) -> int:
     run = sub.add_parser("run", help="インボックスを仕分ける")
     run.add_argument("--dry-run", action="store_true", help="判定だけ行い、何も移動・記録しない")
     run.add_argument("--limit", type=_positive, metavar="N", help="最大 N 枚だけ処理する")
+    res = sub.add_parser("to-research", help="要確認の画像を研究に移してノートを作る")
+    res.add_argument("images", nargs="+", type=Path, metavar="画像", help="要確認フォルダ内のファイル名、またはパス")
+    res.add_argument("--field", metavar="分野", help="省略すると VLM が選んだ分野を使う")
     sub.add_parser("review", help="削除候補の確認ページを作り直す")
     args = p.parse_args(argv)
     try:
-        return {"init": _init, "check": _check, "run": _run, "review": _review}[args.command](args)
+        return {"init": _init, "check": _check, "run": _run,
+                "to-research": _to_research, "review": _review}[args.command](args)
     except (config.ConfigError, OSError) as e:
         print(f"エラー: {e}", file=sys.stderr)
         return 2
@@ -75,6 +79,16 @@ def _check(args) -> int:
 def _run(args) -> int:
     cfg = config.load(args.config)
     r = pipeline.run(cfg, dry_run=args.dry_run, limit=args.limit, log=lambda s: print(s, flush=True))
+    return _print_report(cfg, r)
+
+
+def _to_research(args) -> int:
+    cfg = config.load(args.config)
+    r = pipeline.to_research(cfg, args.images, args.field, log=lambda s: print(s, flush=True))
+    return _print_report(cfg, r)
+
+
+def _print_report(cfg: config.Config, r: pipeline.Report) -> int:
     print("\n--- 結果 ---")
     for label, n in r.counts.items():
         if n:
@@ -88,7 +102,7 @@ def _run(args) -> int:
         for f in r.others:
             print(f"  {f.relative_to(cfg.inbox)}")
     if r.errors:
-        print(f"エラー: {len(r.errors)} 件（インボックスに残した画像は次回また試します）")
+        print(f"エラー: {len(r.errors)} 件（移動前に失敗した画像は元の場所に残っています）")
         for e in r.errors:
             print(f"  {e}")
     if r.review_page:

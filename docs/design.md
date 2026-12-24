@@ -40,6 +40,7 @@
 - 研究画像は `Vault/Research_Inbox/<分野>/` へ移動（ADR-0004）
 - 画像 1 枚につきノート 1 つ、画像と同フォルダ・同名 `.md`。HEIC には同名 `.jpg`（表示用JPEG）を作り埋め込む（Q10a, Q18）
 - frontmatter は `title, field, tags, urls, repos, captured_at, sha256, confidence, source`。本文は 要約 → 画像 → リンク → コード → 読み取った全文（折りたたみ）（Q23）
+- 要確認の画像は `snapharvest to-research` で人が研究に変更できる。台帳の判定を再利用し、無いときだけ VLM を呼ぶ。人の判断なので閾値は適用しない。対象は要確認フォルダ内の画像だけ
 - 分野ごとの一覧ノート `Research_Inbox/<分野>.md` にリンクを追記（Q18）
 - 一度作ったノートと画像には二度と触らない。台帳はハッシュで識別（Q19）
 

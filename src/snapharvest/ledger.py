@@ -57,10 +57,16 @@ class Ledger:
         return self.db.execute("SELECT * FROM entries WHERE id = ?", (entry_id,)).fetchone()
 
     def original(self, digest: str) -> sqlite3.Row | None:
-        """同じ内容で最初に仕分け済みになった画像。"""
+        """同じ内容で仕分け済みの画像。人が研究に移したものは最新の記録が今の場所を示す。"""
         return self.db.execute(
             "SELECT * FROM entries WHERE sha256 = ? AND status = 'done' AND duplicate_of IS NULL "
-            "ORDER BY id LIMIT 1", (digest,)).fetchone()
+            "ORDER BY id DESC LIMIT 1", (digest,)).fetchone()
+
+    def verdict(self, digest: str) -> str | None:
+        row = self.db.execute(
+            "SELECT verdict FROM entries WHERE sha256 = ? AND verdict IS NOT NULL ORDER BY id DESC LIMIT 1",
+            (digest,)).fetchone()
+        return row and row["verdict"]
 
     def pending(self) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM entries WHERE status = 'pending' ORDER BY id").fetchall()

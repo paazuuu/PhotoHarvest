@@ -6,7 +6,7 @@ import json
 import os
 from collections import Counter
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
@@ -89,6 +89,20 @@ def run(cfg: Config, *, dry_run: bool = False, limit: int | None = None,
             ledger.close()
 
 
+def to_research(cfg: Config, images: list[Path], field_name: str | None = None, *,
+                classify: Classifier | None = None, log: Callable[[str], None] = print) -> Report:
+    """人が研究と判断した要確認の画像を、研究へ移してノートにする。"""
+    if field_name is not None and field_name not in cfg.fields:
+        raise ConfigError(f"分野 {field_name} は一覧にありません。使えるもの: {', '.join(cfg.fields)}")
+    prepare(cfg)
+    with single_instance(cfg):
+        ledger = Ledger(cfg.ledger)
+        try:
+            return _Runner(cfg, ledger, classify or vlm.classify, log, False).to_research(images, field_name)
+        finally:
+            ledger.close()
+
+
 class _Runner:
     def __init__(self, cfg: Config, ledger: Ledger, classify: Classifier, log, dry_run: bool):
         self.cfg, self.ledger, self.classify, self.log, self.dry_run = cfg, ledger, classify, log, dry_run
@@ -98,21 +112,54 @@ class _Runner:
         if not self.dry_run:
             self._recover()
         images, self.report.others = scan(self.cfg)
-        images = images[:limit]
-        for i, path in enumerate(images, 1):
-            name = path.relative_to(self.cfg.inbox)
-            try:
-                result = self._process(path)
-            except vlm.VLMUnavailable as e:
-                self.report.stopped = str(e)
-                break
-            except Exception as e:  # 1 枚の失敗で残りを止めない。画像はインボックスに残る
-                self.report.errors.append(f"{name}: {e}")
-                result = f"エラー: {e}"
-            self.log(f"[{i}/{len(images)}] {name} → {result}")
+        self._each(images[:limit], self._process, lambda p: p.relative_to(self.cfg.inbox))
         if not self.dry_run:
             self.report.review_page = review.build(self.cfg, self.ledger, IMAGE_EXT)
         return self.report
+
+    def to_research(self, images: list[Path], field_name: str | None) -> Report:
+        self._recover()
+        self._each(images, lambda p: self._promote(p, field_name), str)
+        return self.report
+
+    def _each(self, images: list[Path], action: Callable[[Path], str], label: Callable[[Path], object]) -> None:
+        for i, path in enumerate(images, 1):
+            name = label(path)
+            try:
+                result = action(path)
+            except vlm.VLMUnavailable as e:
+                self.report.stopped = str(e)
+                break
+            except Exception as e:  # 1 枚の失敗で残りを止めない。画像は元の場所に残る
+                self.report.errors.append(f"{name}: {e}")
+                result = f"エラー: {e}"
+            self.log(f"[{i}/{len(images)}] {name} → {result}")
+
+    def _promote(self, given: Path, field_name: str | None) -> str:
+        cfg = self.cfg
+        path = self._in_review(given)
+        digest = fsops.sha256(path)
+        if saved := self.ledger.verdict(digest):
+            v = Verdict(**json.loads(saved))
+        else:  # 人が直接置いた画像など、まだ読み取っていないもの
+            v = self.classify(imaging.to_jpeg(path, cfg.max_edge), cfg)
+        chosen = field_name or v.field
+        if chosen not in cfg.fields:
+            raise ValueError(f"分野が決まっていません。--field で指定してください: {', '.join(cfg.fields)}")
+        v = replace(v, destination=RESEARCH, field=chosen)
+        base = {"sha256": digest, "source_path": str(path), "captured_at": imaging.captured_at(path).isoformat()}
+        return self._settle(path, base, RESEARCH, cfg.research / chosen, f"研究/{chosen}",
+                            verdict=v.to_json(), note="人が要確認から研究に変更")
+
+    def _in_review(self, given: Path) -> Path:
+        """パス、または要確認フォルダ内での名前を受け付ける。要確認の外にある画像は動かさない。"""
+        root = self.cfg.review
+        for p in (given.absolute(), root / given):
+            if p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(root.resolve()):
+                if p.suffix.lower() not in IMAGE_EXT:
+                    raise ValueError("対象の画像形式ではありません")
+                return root / p.resolve().relative_to(root.resolve())
+        raise ValueError(f"要確認にありません（{root}）")
 
     def _process(self, path: Path) -> str:
         cfg = self.cfg
