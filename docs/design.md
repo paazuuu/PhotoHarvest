@@ -27,17 +27,25 @@
   - 削除候補には confidence ≥ 0.85 が必要
   - OCR 文字列・判定に URL / コード / リポジトリ名があれば削除候補にせず要確認へ
 - 重複（SHA-256 が台帳に既存）は `03_Trash_Candidates/duplicates/` へ移動（Q7）
+  - ただし元の画像が作業フォルダにも Vault にも見つからないときは、最後の 1 枚かもしれないので要確認へ送る。元の画像が削除候補だった場合は、人が確認して消したものとみなし重複として扱う
+- 生活保持は `02_Life_Keep/YYYY/MM/`。撮影年月は EXIF、無ければファイルの更新日時（Q21）
+- 削除候補は `low_value/` と `duplicates/` に分け、`run` のたびに `_review.html` を作り直す（Q22）
 
 ## ファイル操作
-- 削除 API（`os.remove` / `unlink` / `rmtree` / `shutil.move`）はソースに書かない。テストで走査（ADR-0001, Q8）
-- 移動は `os.rename` のみ。ファイル名は元のまま、衝突時のみハッシュ先頭 8 文字を付加（Q14）
+- 削除 API（`os.remove` / `unlink` / `rmtree` / `shutil.move` / `os.rename` など）はソースに書かない。テストで走査（ADR-0001, Q8）
+- 移動は上書きしない rename（`renameat2` + `RENAME_NOREPLACE`）のみ。ファイル名は元のまま、衝突時のみハッシュ先頭 8 文字を付加（Q14）
 - 対象拡張子 `.heic .jpg .jpeg .png`。同名 `.MOV` / `.AAE` は静止画と同じ行き先へ一緒に移動。その他は放置しレポートに列挙（Q16）
 
 ## 研究ノート
 - 研究画像は `Vault/Research_Inbox/<分野>/` へ移動（ADR-0004）
 - 画像 1 枚につきノート 1 つ、画像と同フォルダ・同名 `.md`。HEIC には同名 `.jpg`（表示用JPEG）を作り埋め込む（Q10a, Q18）
+- frontmatter は `title, field, tags, urls, repos, captured_at, sha256, confidence, source`。本文は 要約 → 画像 → リンク → コード → 読み取った全文（折りたたみ）（Q23）
 - 分野ごとの一覧ノート `Research_Inbox/<分野>.md` にリンクを追記（Q18）
 - 一度作ったノートと画像には二度と触らない。台帳はハッシュで識別（Q19）
 
 ## 台帳
 - SQLite: `myPhoto/.snapharvest/ledger.sqlite`。ハッシュ・元ファイル名・行き先・判定 JSON・処理日時・エラー・表示用JPEG の有無（Q7）
+- 移動の直前に `pending` として記録し、後処理が終わったら `done` にする。途中で落ちたら次回の `run` が続きを行う
+
+## 設定
+- `~/.config/snapharvest/config.toml` に集約（Q24）
