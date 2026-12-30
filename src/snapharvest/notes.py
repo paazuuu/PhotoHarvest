@@ -41,7 +41,8 @@ def _fence(code: str) -> str:
     return f"{f}\n{code}\n{f}"
 
 
-def render(v: Verdict, *, embed: str, source: str, captured_at: str, sha256: str) -> str:
+def render(v: Verdict, *, embed: str, source: str, captured_at: str, sha256: str,
+           blurred: bool = False) -> str:
     def q(x) -> str:  # JSON の文字列・配列はそのまま正しい YAML になる
         return json.dumps(x, ensure_ascii=False)
 
@@ -58,6 +59,9 @@ def render(v: Verdict, *, embed: str, source: str, captured_at: str, sha256: str
     def doubt(item: str) -> str:
         return "" if grounded(item, v.ocr_text) else f"（{_DOUBT}）"
 
+    if blurred:
+        out += ["> [!warning] 画像がひどくぶれています",
+                "> 要約・文字・コードは VLM の推測かもしれません。画像で確かめてください", ""]
     links = [f"- {_line(u)}{doubt(u)}" for u in v.urls]
     for r in v.repos:
         name = _repo(r)

@@ -26,6 +26,7 @@ retries = 2                              # 失敗時の再試行回数
 [thresholds]
 needs_review_below = 0.7                 # これ未満は「要確認」
 trash_min = 0.85                         # 「削除候補」に必要な確信度
+sharpness_min = 0.08                     # 鮮明さがこれ未満の画像は「研究」にせず「要確認」（0 で無効）
 
 [research]
 fields = ["AI_ML", "Web_Frontend", "Backend_Infra", "DevTools_Git", "Hardware_IoT", "Papers_Academic", "Other"]
@@ -60,6 +61,7 @@ class Config:
     retries: int = 2
     needs_review_below: float = 0.7
     trash_min: float = 0.85
+    sharpness_min: float = 0.08
     fields: tuple[str, ...] = (
         "AI_ML", "Web_Frontend", "Backend_Infra", "DevTools_Git",
         "Hardware_IoT", "Papers_Academic", "Other",
@@ -138,6 +140,7 @@ def _validate(cfg: Config) -> None:
 
     number("needs_review_below", 0, 1)
     number("trash_min", 0, 1)
+    number("sharpness_min", 0, 1)
     number("max_edge", 64, 10000, int)
     number("max_tokens", 100, 100000, int)
     number("timeout_seconds", 1, 86400)

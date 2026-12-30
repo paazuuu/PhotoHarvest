@@ -184,6 +184,8 @@ class _Runner:
                 self.ledger.add(**base, status="error", error=str(e))
             raise
         dest, note = decide(v, cfg.needs_review_below, cfg.trash_min)
+        if dest == RESEARCH and self._blurred(path):
+            dest, note = REVIEW, "ひどくぶれているため、読み取った内容が正しいとは限らない"
         folder = {
             RESEARCH: cfg.research / v.field,
             LIFE: cfg.life / f"{taken:%Y}" / f"{taken:%m}",
@@ -193,6 +195,9 @@ class _Runner:
         label = LABELS[dest] + (f"/{v.field}" if dest == RESEARCH else "")
         result = self._settle(path, base, dest, folder, label, verdict=v.to_json(), note=note)
         return f"{result}\n      確信度 {v.confidence:.2f}「{v.title}」{v.reason}"
+
+    def _blurred(self, path: Path) -> bool:
+        return imaging.sharpness(path) < self.cfg.sharpness_min
 
     def _still_kept(self, original) -> bool:
         """元画像が今もどこかに残っているか。人が別の場所へ移していても名前と内容で探す。"""
@@ -241,7 +246,7 @@ class _Runner:
             note = target.with_suffix(".md")
             notes.write_new(note, notes.render(
                 v, embed=embed.relative_to(self.cfg.vault_dir).as_posix(), source=source.name,
-                captured_at=row["captured_at"], sha256=row["sha256"]))
+                captured_at=row["captured_at"], sha256=row["sha256"], blurred=self._blurred(target)))
             notes.append_index(self.cfg.research, self.cfg.vault_dir, note, v)
         self.ledger.update(row["id"], status="done", display_jpeg=str(display) if display else None,
                            processed_at=datetime.now().isoformat(timespec="seconds"))

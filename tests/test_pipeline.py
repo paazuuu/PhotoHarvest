@@ -190,3 +190,32 @@ def test_limit(cfg):
         picture(cfg.inbox / f"{i}.jpg", c)
     run(cfg, verdict("life_keep"), limit=2)
     assert tree(cfg.inbox) == {"2.jpg"}
+
+
+def blurry_page(path, radius):
+    from PIL import ImageDraw, ImageFilter
+    im = Image.new("RGB", (1200, 1600), "white")
+    d = ImageDraw.Draw(im)
+    for y in range(40, 1560, 40):
+        d.text((40, y), "def main(): return 1  # snapharvest " * 2, fill="black", font_size=24)
+    im.filter(ImageFilter.GaussianBlur(radius)).save(path)
+
+
+def test_blurred_research_goes_to_review_and_warns_when_promoted(cfg):
+    from pathlib import Path
+    blurry_page(cfg.inbox / "sharp.png", 0)
+    blurry_page(cfg.inbox / "blur.png", 6)
+    r = run(cfg, verdict())
+    assert (r.counts["研究"], r.counts["要確認"]) == (1, 1)
+    assert (cfg.review / "blur.png").is_file()
+    assert "[!warning]" not in (cfg.research / "AI_ML/sharp.md").read_text()
+    pipeline.to_research(cfg, [Path("blur.png")], classify=says(verdict()), log=lambda s: None)
+    assert "[!warning]" in (cfg.research / "AI_ML/blur.md").read_text()
+
+
+def test_blur_rule_only_affects_research_and_can_be_disabled(cfg):
+    from dataclasses import replace
+    blurry_page(cfg.inbox / "1.png", 6)
+    assert run(cfg, verdict("life_keep")).counts["生活保持"] == 1
+    blurry_page(cfg.inbox / "2.png", 7)
+    assert run(replace(cfg, sharpness_min=0), verdict()).counts["研究"] == 1
