@@ -22,6 +22,7 @@
 - 行き先: 研究 / 生活保持 / 削除候補 / 要確認（Q5）
 - 分野は設定ファイルの固定一覧から選択、該当なしは `Other`（ADR-0003）
   初期一覧: `AI_ML, Web_Frontend, Backend_Infra, DevTools_Git, Hardware_IoT, Papers_Academic, Other`
+  VLM には分野名だけでなく説明（`[research.field_hints]`）も渡す。名前だけだと何でも `AI_ML` に寄る
 - 安全ルール（Q12）
   - confidence < 0.7 → 要確認
   - 削除候補には confidence ≥ 0.85 が必要

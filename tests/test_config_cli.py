@@ -22,7 +22,7 @@ def test_default_toml_matches_defaults(tmp_path):
 
 @pytest.mark.parametrize("extra", [
     '[research]\nfields=["AI"]', '[research]\nfields=["../x","Other"]', "[thresholds]\ntrash_min=85",
-    "[thresholds]\ntypo=1", "[vlm]\nretries=1.5", '[vlm]\nbase_url="file:///x"', "= broken",
+    "[research]\nfield_hints=1", "[thresholds]\ntypo=1", "[vlm]\nretries=1.5", '[vlm]\nbase_url="file:///x"', "= broken",
 ])
 def test_bad_config(tmp_path, extra):
     with pytest.raises(config.ConfigError):
@@ -51,3 +51,8 @@ def test_captured_at_and_resize(tmp_path):
     from PIL import Image
     assert Image.open(io.BytesIO(imaging.to_jpeg(p, 1280))).size == (1280, 640)
     assert imaging.captured_at(picture(tmp_path / "y.heic")).isoformat() == "2025-03-04T05:06:07"
+
+
+def test_old_config_without_hints_gets_defaults(tmp_path):
+    c = config.load(write(tmp_path, '[research]\nfields=["AI_ML","Other"]'))
+    assert "LLM" in c.field_hints["AI_ML"]

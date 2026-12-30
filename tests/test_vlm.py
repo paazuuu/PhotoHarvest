@@ -70,3 +70,8 @@ def test_missing_model_and_dead_server_stop_immediately(server, cfg):
     assert len(seen) == 1
     with pytest.raises(vlm.VLMUnavailable):
         vlm.classify(b"x", replace(cfg, base_url="http://127.0.0.1:1/v1"))
+
+
+def test_prompt_explains_fields(cfg):
+    p = vlm.prompt(replace(cfg, fields=("Backend_Infra", "Robotics", "Other")))
+    assert "- Backend_Infra: サーバー側" in p and "\n- Robotics\n" in p and "AI_ML" not in p

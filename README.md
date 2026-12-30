@@ -44,7 +44,7 @@ snapharvest init
 snapharvest check
 ```
 
-設定は `~/.config/snapharvest/config.toml` にあります。パス、モデル、閾値、分野の一覧を変えられます。作業フォルダと Vault は同じファイルシステムに置いてください。
+設定は `~/.config/snapharvest/config.toml` にあります。パス、モデル、閾値、分野の一覧を変えられます。VLM は `[research.field_hints]` の説明を読んで分野を選ぶので、分野を足したら説明も 1 行足してください。作業フォルダと Vault は同じファイルシステムに置いてください。
 
 ## 使い方
 

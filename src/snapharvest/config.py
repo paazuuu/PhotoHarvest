@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import re
 import tomllib
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 DEFAULT_TOML = """\
@@ -29,7 +29,18 @@ trash_min = 0.85                         # 「削除候補」に必要な確信�
 
 [research]
 fields = ["AI_ML", "Web_Frontend", "Backend_Infra", "DevTools_Git", "Hardware_IoT", "Papers_Academic", "Other"]
+
+# 分野の説明。VLM はこれを読んで選ぶので、分野を足したらここにも 1 行足す
+[research.field_hints]
+AI_ML = "機械学習、LLM、画像生成などの AI 技術そのもの"
+Web_Frontend = "ブラウザ側の技術。HTML、CSS、JavaScript、React、UI デザイン"
+Backend_Infra = "サーバー側の技術。API、認証、データベース、Docker、クラウド、ネットワーク"
+DevTools_Git = "開発の道具。Git、エディタ、ターミナル、OS やツールの設定"
+Hardware_IoT = "電子工作、マイコン、センサー、PC 部品"
+Papers_Academic = "論文や学術資料。題材が AI でも、論文そのものが写っていればこちら"
+Other = "上のどれにも当てはまらない"
 """
+_DEFAULT_HINTS = tomllib.loads(DEFAULT_TOML)["research"]["field_hints"]
 
 
 class ConfigError(Exception):
@@ -53,6 +64,7 @@ class Config:
         "AI_ML", "Web_Frontend", "Backend_Infra", "DevTools_Git",
         "Hardware_IoT", "Papers_Academic", "Other",
     )
+    field_hints: dict[str, str] = field(default_factory=lambda: dict(_DEFAULT_HINTS))
 
     @property
     def inbox(self) -> Path:
@@ -139,6 +151,8 @@ def _validate(cfg: Config) -> None:
         # フォルダ名・リンクになるので、パス区切りや Obsidian のリンク記号を許さない
         if not isinstance(f, str) or not re.fullmatch(r"\w[\w \-]*", f):
             raise ConfigError(f"分野名に使えるのは文字・数字・_・-・空白だけです: {f!r}")
+    if not isinstance(cfg.field_hints, dict) or not all(isinstance(h, str) for h in cfg.field_hints.values()):
+        raise ConfigError("[research.field_hints] は 分野名 = \"説明\" の形で指定してください")
     if "Other" not in cfg.fields:
         raise ConfigError("分野の一覧には Other が必要です")
     if cfg.vault_dir.resolve().is_relative_to(cfg.inbox.resolve()) \

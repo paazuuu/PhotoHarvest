@@ -191,7 +191,8 @@ class _Runner:
             REVIEW: cfg.review,
         }[dest]
         label = LABELS[dest] + (f"/{v.field}" if dest == RESEARCH else "")
-        return self._settle(path, base, dest, folder, label, verdict=v.to_json(), note=note)
+        result = self._settle(path, base, dest, folder, label, verdict=v.to_json(), note=note)
+        return f"{result}\n      確信度 {v.confidence:.2f}「{v.title}」{v.reason}"
 
     def _still_kept(self, original) -> bool:
         """元画像が今もどこかに残っているか。人が別の場所へ移していても名前と内容で探す。"""
