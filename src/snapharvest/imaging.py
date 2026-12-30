@@ -5,7 +5,7 @@ import io
 from datetime import datetime
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageFilter, ImageOps
 from pillow_heif import register_heif_opener
 
 register_heif_opener()
@@ -39,3 +39,27 @@ def to_jpeg(path: Path, max_edge: int | None = None, quality: int = 90) -> bytes
         out = io.BytesIO()
         im.convert("RGB").save(out, "JPEG", quality=quality)
         return out.getvalue()
+
+
+def sharpness(path: Path) -> float:
+    """鮮明さ。0 に近いほどぶれている。
+
+    最も強い輪郭について、細かいぼかしで失われる量を、粗いぼかしで失われる量で割る。
+    比なので明暗差に左右されにくい。実写真とスクリーンショットでは 0.2 以上、
+    文字が読めないほどぼかすと 0.05 以下になった。
+    """
+    with Image.open(path) as im:
+        im = im.convert("L")
+        im.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+
+    def edge(radius: float) -> int:
+        counts = ImageChops.difference(im, im.filter(ImageFilter.GaussianBlur(radius))).histogram()
+        top = sum(counts) * 0.002
+        for level in range(255, -1, -1):
+            top -= counts[level]
+            if top <= 0:
+                return level
+        return 0
+
+    coarse = edge(8)
+    return edge(1) / coarse if coarse >= 10 else 1.0  # 真っ暗や無地は、ぶれかどうか判断できない

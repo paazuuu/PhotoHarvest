@@ -52,6 +52,7 @@ def test_retries_then_succeeds(server):
     replies += [(500, "", "stop"), (200, "{壊れ", "stop"), (200, raw(verdict()), "stop")]
     vlm.classify(b"x", cfg)
     assert [s["temperature"] for s in seen] == [0, 0.2, 0.4]
+    assert [s["frequency_penalty"] for s in seen] == [0, 0.5, 1.0]
 
 
 def test_gives_up_after_two_retries(server):
@@ -70,3 +71,8 @@ def test_missing_model_and_dead_server_stop_immediately(server, cfg):
     assert len(seen) == 1
     with pytest.raises(vlm.VLMUnavailable):
         vlm.classify(b"x", replace(cfg, base_url="http://127.0.0.1:1/v1"))
+
+
+def test_prompt_explains_fields(cfg):
+    p = vlm.prompt(replace(cfg, fields=("Backend_Infra", "Robotics", "Other")))
+    assert "- Backend_Infra: サーバー側" in p and "\n- Robotics\n" in p and "AI_ML" not in p

@@ -21,20 +21,25 @@ destination（行き先）:
 - needs_review: 判断に迷うもの
 research か trash_candidate かで迷ったら needs_review を選んでください。
 
-field（分野）: research のときは次から 1 つ選びます。当てはまらなければ Other。research 以外は空文字。
+field（分野）: research のときは、画像の主題に最も合うものを次から 1 つ選びます。当てはまらなければ Other。research 以外は空文字。
 {fields}
 
 その他の項目:
-- ocr_text: 画像内の文字をそのまま書き起こす。無ければ空文字
+- ocr_text: 画像内の文字をそのまま書き起こす。ぶれて読めない文字は書かず、同じ文字を繰り返さない。無ければ空文字
 - title: 内容が分かる短い日本語の題名
 - summary: 日本語で 1〜3 文の要約
-- urls: 画像に写っている URL。repos: owner/repo 形式のリポジトリ名。code_snippets: 写っているコードやコマンド。推測で補わず、無ければ空配列
-- tags: 内容を表す短い語を 0〜5 個
+- urls: 画像に写っている URL。repos: owner/repo 形式のリポジトリ名。code_snippets: 写っているコードやコマンド。続いているコードは行ごとに分けず、改行と字下げを保って 1 つの要素にまとめる。いずれも推測で補わず、無ければ空配列
+- tags: 内容を表す短い語を 0〜5 個。分野名は入れない
 - reason: その行き先を選んだ理由を日本語で 1 文
 - confidence: 行き先の確信度。0 から 1 の小数
 
 キーは次のとおりです: ocr_text, title, summary, urls, repos, code_snippets, tags, reason, destination, field, confidence
 """
+
+
+def prompt(cfg: Config) -> str:
+    lines = [f"- {f}" + (f": {h}" if (h := cfg.field_hints.get(f)) else "") for f in cfg.fields]
+    return PROMPT.format(fields="\n".join(lines))
 
 
 class VLMUnavailable(Exception):
@@ -80,7 +85,7 @@ def classify(jpeg: bytes, cfg: Config) -> Verdict:
         "model": cfg.model,
         "max_tokens": cfg.max_tokens,
         "messages": [
-            {"role": "system", "content": PROMPT.format(fields=", ".join(cfg.fields))},
+            {"role": "system", "content": prompt(cfg)},
             {"role": "user", "content": [
                 {"type": "text", "text": "この画像を仕分けてください。"},
                 {"type": "image_url", "image_url": {
@@ -97,7 +102,9 @@ def classify(jpeg: bytes, cfg: Config) -> Verdict:
     last: Exception | None = None
     for attempt in range(cfg.retries + 1):
         # 温度 0 のまま再試行すると同じ壊れた出力を繰り返すので、少しずつ上げる
+        # ぶれた写真では同じ文字を延々と書き続けることがあるので、繰り返しも抑える
         body["temperature"] = 0.2 * attempt
+        body["frequency_penalty"] = 0.5 * attempt
         try:
             r = _request(cfg.base_url.rstrip("/") + "/chat/completions", body, cfg.timeout_seconds)
             try:

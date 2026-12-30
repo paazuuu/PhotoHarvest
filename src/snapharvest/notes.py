@@ -22,13 +22,27 @@ def _repo(s: str) -> str | None:
     return m[1] if m else None
 
 
+_DOUBT = "⚠️ 読み取った全文に見当たりません。VLM の推測かもしれないので、画像で確かめてください"
+
+
+def grounded(item: str, ocr_text: str) -> bool:
+    """item の行の過半が、読み取った全文にもあるか。折り返しで変わる空白と改行は無視する。"""
+    def squash(s: str) -> str:
+        return re.sub(r"\s+", "", s).casefold()
+
+    text = squash(ocr_text)
+    lines = [l for l in map(squash, item.splitlines()) if l]
+    return sum(l in text for l in lines) * 2 > len(lines)
+
+
 def _fence(code: str) -> str:
     longest = max((len(m) for m in re.findall(r"`+", code)), default=0)
     f = "`" * max(3, longest + 1)
     return f"{f}\n{code}\n{f}"
 
 
-def render(v: Verdict, *, embed: str, source: str, captured_at: str, sha256: str) -> str:
+def render(v: Verdict, *, embed: str, source: str, captured_at: str, sha256: str,
+           blurred: bool = False) -> str:
     def q(x) -> str:  # JSON の文字列・配列はそのまま正しい YAML になる
         return json.dumps(x, ensure_ascii=False)
 
@@ -42,15 +56,23 @@ def render(v: Verdict, *, embed: str, source: str, captured_at: str, sha256: str
         f"confidence: {v.confidence:.2f}", f"source: {q(source)}",
         "---", "", f"# {title}", "", v.summary, "", f"![[{embed}]]", "",
     ]
-    links = [f"- {_line(u)}" for u in v.urls]
+    def doubt(item: str) -> str:
+        return "" if grounded(item, v.ocr_text) else f"（{_DOUBT}）"
+
+    if blurred:
+        out += ["> [!warning] 画像がひどくぶれています",
+                "> 要約・文字・コードは VLM の推測かもしれません。画像で確かめてください", ""]
+    links = [f"- {_line(u)}{doubt(u)}" for u in v.urls]
     for r in v.repos:
         name = _repo(r)
-        links.append(f"- [{name}](https://github.com/{name})" if name else f"- {_line(r)}")
+        links.append((f"- [{name}](https://github.com/{name})" if name else f"- {_line(r)}") + doubt(name or r))
     if links:
         out += ["## リンク", "", *links, ""]
     if v.code_snippets:
         out += ["## コード", ""]
         for c in v.code_snippets:
+            if not grounded(c, v.ocr_text):
+                out += [_DOUBT, ""]
             out += [_fence(c), ""]
     if v.ocr_text:
         out += ["> [!note]- 読み取った全文"]

@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import re
 import tomllib
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 DEFAULT_TOML = """\
@@ -26,10 +26,22 @@ retries = 2                              # 失敗時の再試行回数
 [thresholds]
 needs_review_below = 0.7                 # これ未満は「要確認」
 trash_min = 0.85                         # 「削除候補」に必要な確信度
+sharpness_min = 0.08                     # 鮮明さがこれ未満の画像は「研究」にせず「要確認」（0 で無効）
 
 [research]
 fields = ["AI_ML", "Web_Frontend", "Backend_Infra", "DevTools_Git", "Hardware_IoT", "Papers_Academic", "Other"]
+
+# 分野の説明。VLM はこれを読んで選ぶので、分野を足したらここにも 1 行足す
+[research.field_hints]
+AI_ML = "機械学習、LLM、画像生成などの AI 技術そのもの"
+Web_Frontend = "ブラウザ側の技術。HTML、CSS、JavaScript、React、UI デザイン"
+Backend_Infra = "サーバー側の技術。API、認証、データベース、Docker、クラウド、ネットワーク"
+DevTools_Git = "開発の道具。Git、エディタ、ターミナル、OS やツールの設定"
+Hardware_IoT = "電子工作、マイコン、センサー、PC 部品"
+Papers_Academic = "論文や学術資料。題材が AI でも、論文そのものが写っていればこちら"
+Other = "上のどれにも当てはまらない"
 """
+_DEFAULT_HINTS = tomllib.loads(DEFAULT_TOML)["research"]["field_hints"]
 
 
 class ConfigError(Exception):
@@ -49,10 +61,12 @@ class Config:
     retries: int = 2
     needs_review_below: float = 0.7
     trash_min: float = 0.85
+    sharpness_min: float = 0.08
     fields: tuple[str, ...] = (
         "AI_ML", "Web_Frontend", "Backend_Infra", "DevTools_Git",
         "Hardware_IoT", "Papers_Academic", "Other",
     )
+    field_hints: dict[str, str] = field(default_factory=lambda: dict(_DEFAULT_HINTS))
 
     @property
     def inbox(self) -> Path:
@@ -126,6 +140,7 @@ def _validate(cfg: Config) -> None:
 
     number("needs_review_below", 0, 1)
     number("trash_min", 0, 1)
+    number("sharpness_min", 0, 1)
     number("max_edge", 64, 10000, int)
     number("max_tokens", 100, 100000, int)
     number("timeout_seconds", 1, 86400)
@@ -139,6 +154,8 @@ def _validate(cfg: Config) -> None:
         # フォルダ名・リンクになるので、パス区切りや Obsidian のリンク記号を許さない
         if not isinstance(f, str) or not re.fullmatch(r"\w[\w \-]*", f):
             raise ConfigError(f"分野名に使えるのは文字・数字・_・-・空白だけです: {f!r}")
+    if not isinstance(cfg.field_hints, dict) or not all(isinstance(h, str) for h in cfg.field_hints.values()):
+        raise ConfigError("[research.field_hints] は 分野名 = \"説明\" の形で指定してください")
     if "Other" not in cfg.fields:
         raise ConfigError("分野の一覧には Other が必要です")
     if cfg.vault_dir.resolve().is_relative_to(cfg.inbox.resolve()) \
