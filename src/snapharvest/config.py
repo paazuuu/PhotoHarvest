@@ -37,7 +37,7 @@ Web_Frontend = "ブラウザ側の技術。HTML、CSS、JavaScript、React、UI 
 Backend_Infra = "サーバー側の技術。API、認証、データベース、Docker、クラウド、ネットワーク"
 DevTools_Git = "開発の道具。Git、エディタ、ターミナル、OS やツールの設定"
 Hardware_IoT = "電子工作、マイコン、センサー、PC 部品"
-Papers_Academic = "論文や学術資料の紙面。題名、著者、Abstract、arXiv 番号などがあれば、題材が AI でもこちら"
+Papers_Academic = "論文や学術資料。題材が AI でも、論文そのものが写っていればこちら"
 Other = "上のどれにも当てはまらない"
 """
 _DEFAULT_HINTS = tomllib.loads(DEFAULT_TOML)["research"]["field_hints"]
