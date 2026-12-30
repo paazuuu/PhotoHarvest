@@ -25,7 +25,7 @@ field（分野）: research のときは、画像の主題に最も合うもの�
 {fields}
 
 その他の項目:
-- ocr_text: 画像内の文字をそのまま書き起こす。無ければ空文字
+- ocr_text: 画像内の文字をそのまま書き起こす。ぶれて読めない文字は書かず、同じ文字を繰り返さない。無ければ空文字
 - title: 内容が分かる短い日本語の題名
 - summary: 日本語で 1〜3 文の要約
 - urls: 画像に写っている URL。repos: owner/repo 形式のリポジトリ名。code_snippets: 写っているコードやコマンド。続いているコードは行ごとに分けず、改行と字下げを保って 1 つの要素にまとめる。いずれも推測で補わず、無ければ空配列
@@ -102,7 +102,9 @@ def classify(jpeg: bytes, cfg: Config) -> Verdict:
     last: Exception | None = None
     for attempt in range(cfg.retries + 1):
         # 温度 0 のまま再試行すると同じ壊れた出力を繰り返すので、少しずつ上げる
+        # ぶれた写真では同じ文字を延々と書き続けることがあるので、繰り返しも抑える
         body["temperature"] = 0.2 * attempt
+        body["frequency_penalty"] = 0.5 * attempt
         try:
             r = _request(cfg.base_url.rstrip("/") + "/chat/completions", body, cfg.timeout_seconds)
             try:
